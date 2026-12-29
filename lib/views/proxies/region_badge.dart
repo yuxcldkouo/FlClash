@@ -34,9 +34,10 @@ class ProxyRegionBadge extends ConsumerWidget {
         child: ActivityIndicator(size: slot),
       );
     } else {
-      final (label, background, foreground) = _badgeStyle(context, result!);
+      final resolved = result!;
+      final (label, background, foreground) = _badgeStyle(context, resolved);
       content = HoverTooltip(
-        message: context.appLocalizations.checkRegion,
+        message: _tooltipMessage(context, resolved),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () {
@@ -87,11 +88,25 @@ class ProxyRegionBadge extends ConsumerWidget {
   if (result.isCN) {
     return (appLocalizations.regionCn, colorScheme.error, colorScheme.onError);
   }
+  if (result.isUnavailable) {
+    return (
+      result.region ?? appLocalizations.regionCn,
+      colorScheme.error,
+      colorScheme.onError,
+    );
+  }
+  if (result.isHkMo) {
+    return (
+      result.region!,
+      colorScheme.warning.withValues(alpha: 0.18),
+      colorScheme.warning,
+    );
+  }
   return switch (result.status) {
     NodeRegionStatus.ok => (
       result.region ?? '--',
-      colorScheme.surfaceContainerHighest,
-      colorScheme.onSurfaceVariant,
+      colorScheme.success.withValues(alpha: 0.14),
+      colorScheme.success,
     ),
     NodeRegionStatus.unknown => (
       '--',
@@ -109,4 +124,23 @@ class ProxyRegionBadge extends ConsumerWidget {
       colorScheme.error,
     ),
   };
+}
+
+String _tooltipMessage(BuildContext context, NodeRegionResult result) {
+  final appLocalizations = context.appLocalizations;
+  final sources = <String>[
+    if (result.geminiRegion != null)
+      'Gemini: ${result.geminiRegion}'
+    else if (result.geminiUnsupported)
+      'Gemini: ${appLocalizations.regionCn}',
+    if (result.youtubeRegion != null) 'YouTube: ${result.youtubeRegion}',
+  ];
+  final parts = <String>[
+    if (result.isHkMo) appLocalizations.regionHkMoTip,
+    if (sources.isNotEmpty) sources.join(' · '),
+  ];
+  if (parts.isEmpty) {
+    return appLocalizations.checkRegion;
+  }
+  return parts.join('\n');
 }

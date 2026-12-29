@@ -59,6 +59,16 @@ class Preferences {
     await preferences?.setInt('upgradeVersion', version);
   }
 
+  Future<bool> getPinAliveProxies() async {
+    final preferences = await _store.value;
+    return preferences?.getBool(pinAliveProxiesKey) ?? false;
+  }
+
+  Future<void> setPinAliveProxies(bool value) async {
+    final preferences = await _store.value;
+    await preferences?.setBool(pinAliveProxiesKey, value);
+  }
+
   /// Keeps the `setupParams` an older app saved: until the Core has saved an
   /// apply of its own, an Android start without Flutter runs those.
   Future<void> saveShareState(SharedState shareState) async {

@@ -649,7 +649,7 @@ class ProxiesAction extends _$ProxiesAction {
       final checks = await checkServices(
         _core,
         proxyName: proxyName,
-        targets: const [ServiceTarget.youtube],
+        targets: const [ServiceTarget.gemini, ServiceTarget.youtube],
         timeout: regionCheckTimeoutDuration,
         guard: regionCheckGuardDuration,
         abort: window.cancelled.future,
@@ -657,7 +657,13 @@ class ProxiesAction extends _$ProxiesAction {
       if (window.cancelled.isCompleted) {
         return;
       }
-      final result = _regionResultOf(proxyName, checks[ServiceTarget.youtube]);
+      final serviceStatus = ref.read(serviceStatusProvider);
+      final result = mergeNodeRegionChecks(
+        proxyName,
+        checks,
+        geminiConflictLoading: serviceStatus.isLoading(ServiceTarget.gemini),
+        youtubeConflictLoading: serviceStatus.isLoading(ServiceTarget.youtube),
+      );
       if (result != null) {
         ref.read(regionDataSourceProvider.notifier).setResult(result);
       }
@@ -699,51 +705,5 @@ class ProxiesAction extends _$ProxiesAction {
             ),
           );
     }
-  }
-
-  NodeRegionResult? _regionResultOf(String proxyName, ServiceCheck? check) {
-    final checkedAt = check?.checkedAt ?? DateTime.now();
-    if (check == null) {
-      return NodeRegionResult(
-        proxyName: proxyName,
-        status: NodeRegionStatus.failed,
-        checkedAt: checkedAt,
-      );
-    }
-    final region = check.region?.trim().toUpperCase();
-    if (region != null && region.isNotEmpty) {
-      return NodeRegionResult(
-        proxyName: proxyName,
-        status: NodeRegionStatus.ok,
-        region: region,
-        checkedAt: checkedAt,
-      );
-    }
-    if (check.status == ServiceProbeStatus.timeout) {
-      return NodeRegionResult(
-        proxyName: proxyName,
-        status: NodeRegionStatus.timeout,
-        checkedAt: checkedAt,
-      );
-    }
-    if (check.status == ServiceProbeStatus.failed) {
-      final conflicted =
-          check.delay == null &&
-          check.chains.isEmpty &&
-          ref.read(serviceStatusProvider).isLoading(ServiceTarget.youtube);
-      if (conflicted) {
-        return null;
-      }
-      return NodeRegionResult(
-        proxyName: proxyName,
-        status: NodeRegionStatus.failed,
-        checkedAt: checkedAt,
-      );
-    }
-    return NodeRegionResult(
-      proxyName: proxyName,
-      status: NodeRegionStatus.unknown,
-      checkedAt: checkedAt,
-    );
   }
 }

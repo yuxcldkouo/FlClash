@@ -1567,5 +1567,9 @@
   "mitmTrustNotGenerated": "Не создан",
   "checkRegion": "Проверить регион",
   "regionCn": "CN",
-  "regionCheckFailed": "Ошибка"
+  "regionCheckFailed": "Ошибка",
+  "regionHkMoTip": "Веб доступен; API / AI Studio / iOS недоступны",
+  "pinAliveProxies": "Закрепить доступные узлы",
+  "allRegions": "Все",
+  "otherRegion": "Прочие"
 }

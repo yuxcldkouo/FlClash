@@ -170,6 +170,105 @@ Future<Map<ServiceTarget, ServiceCheck>> checkServices(
   };
 }
 
+String? _normalizeRegionCode(String? raw) {
+  final code = raw?.trim().toUpperCase();
+  if (code == null || code.isEmpty) {
+    return null;
+  }
+  return code;
+}
+
+bool _isConflictCancelled(ServiceCheck? check, bool dashboardLoading) {
+  return dashboardLoading &&
+      check != null &&
+      check.status == ServiceProbeStatus.failed &&
+      check.delay == null &&
+      check.chains.isEmpty;
+}
+
+bool _receivedHttpResponse(ServiceCheck? check) {
+  return check != null &&
+      check.status != ServiceProbeStatus.timeout &&
+      check.status != ServiceProbeStatus.failed;
+}
+
+NodeRegionResult? mergeNodeRegionChecks(
+  String proxyName,
+  Map<ServiceTarget, ServiceCheck> checks, {
+  bool geminiConflictLoading = false,
+  bool youtubeConflictLoading = false,
+}) {
+  final gemini = checks[ServiceTarget.gemini];
+  final youtube = checks[ServiceTarget.youtube];
+  final checkedAt = gemini?.checkedAt ?? youtube?.checkedAt ?? DateTime.now();
+  final geminiRegion = _normalizeRegionCode(gemini?.region);
+  final youtubeRegion = _normalizeRegionCode(youtube?.region);
+  final geminiUnsupported =
+      gemini?.status == ServiceProbeStatus.unsupportedRegion;
+
+  if (geminiRegion == 'CN' || youtubeRegion == 'CN') {
+    return NodeRegionResult(
+      proxyName: proxyName,
+      status: NodeRegionStatus.ok,
+      region: 'CN',
+      geminiRegion: geminiRegion,
+      youtubeRegion: youtubeRegion,
+      geminiUnsupported: geminiUnsupported,
+      checkedAt: checkedAt,
+    );
+  }
+  if (geminiUnsupported) {
+    return NodeRegionResult(
+      proxyName: proxyName,
+      status: NodeRegionStatus.ok,
+      region: geminiRegion,
+      geminiRegion: geminiRegion,
+      youtubeRegion: youtubeRegion,
+      geminiUnsupported: true,
+      checkedAt: checkedAt,
+    );
+  }
+  final preferred = geminiRegion ?? youtubeRegion;
+  if (preferred != null) {
+    return NodeRegionResult(
+      proxyName: proxyName,
+      status: NodeRegionStatus.ok,
+      region: preferred,
+      geminiRegion: geminiRegion,
+      youtubeRegion: youtubeRegion,
+      checkedAt: checkedAt,
+    );
+  }
+
+  final gConflict = _isConflictCancelled(gemini, geminiConflictLoading);
+  final yConflict = _isConflictCancelled(youtube, youtubeConflictLoading);
+  if ((gConflict || yConflict) &&
+      (gConflict || gemini == null) &&
+      (yConflict || youtube == null)) {
+    return null;
+  }
+  if (_receivedHttpResponse(gemini) || _receivedHttpResponse(youtube)) {
+    return NodeRegionResult(
+      proxyName: proxyName,
+      status: NodeRegionStatus.unknown,
+      checkedAt: checkedAt,
+    );
+  }
+  if (gemini?.status == ServiceProbeStatus.timeout ||
+      youtube?.status == ServiceProbeStatus.timeout) {
+    return NodeRegionResult(
+      proxyName: proxyName,
+      status: NodeRegionStatus.timeout,
+      checkedAt: checkedAt,
+    );
+  }
+  return NodeRegionResult(
+    proxyName: proxyName,
+    status: NodeRegionStatus.failed,
+    checkedAt: checkedAt,
+  );
+}
+
 IpInfo Function(String) _json(IpInfo Function(Map<String, dynamic>) parse) {
   return (body) => parse(jsonDecode(body) as Map<String, dynamic>);
 }

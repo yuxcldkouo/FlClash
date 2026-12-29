@@ -36,6 +36,7 @@ class SetupAction extends _$SetupAction
     ref.read(delayDataSourceProvider.notifier).value = {};
     ref.read(proxiesActionProvider.notifier).cancelRegionChecks();
     ref.read(regionDataSourceProvider.notifier).clear();
+    ref.read(selectedProxyCountryProvider.notifier).clear();
     final setupResult = applyProfile(force: true);
     ref.read(logsProvider.notifier).value = FixedList(maxLogsLength);
     ref.read(requestsProvider.notifier).value = ConnectionLog(

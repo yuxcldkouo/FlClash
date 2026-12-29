@@ -1567,5 +1567,9 @@
   "mitmTrustNotGenerated": "No generado",
   "checkRegion": "Comprobar región",
   "regionCn": "CN",
-  "regionCheckFailed": "Error"
+  "regionCheckFailed": "Error",
+  "regionHkMoTip": "Web disponible; API / AI Studio / iOS no disponibles",
+  "pinAliveProxies": "Fijar nodos disponibles",
+  "allRegions": "Todos",
+  "otherRegion": "Otros"
 }

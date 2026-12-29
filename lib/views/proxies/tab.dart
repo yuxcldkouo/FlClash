@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'card.dart';
 import 'common.dart';
+import 'country_filter_bar.dart';
 import 'group_tabs.dart';
 
 class ProxiesTabView extends ConsumerStatefulWidget {
@@ -122,7 +123,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   }
 
   Group? _getGroup(int? index) {
-    final groups = ref.read(proxiesTabStateProvider).groups;
+    final groups = ref.read(displayTabGroupsProvider);
     if (index == null || index < 0 || index >= groups.length) {
       return null;
     }
@@ -172,9 +173,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     ref.watch(themeSettingProvider.select((state) => state.textScale));
-    final groups = ref.watch(
-      proxiesTabStateProvider.select((state) => state.groups),
-    );
+    final groups = ref.watch(displayTabGroupsProvider);
     final cardType = ref.watch(
       proxiesTabStateProvider.select((state) => state.proxyCardType),
     );
@@ -203,10 +202,11 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                   Padding(
                     padding: EdgeInsets.only(
                       top: context.contentTopPadding - context.appBarInset,
-                      bottom: 16,
+                      bottom: 12,
                     ),
                     child: GroupTabs(controller: controller, groups: groups),
                   ),
+                  const CountryFilterBar.tab(),
                   Expanded(
                     child: WidthBuilder(
                       builder: (_, width) {
@@ -265,6 +265,15 @@ class ProxyGroupView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final proxies = group.all;
+    if (proxies.isEmpty) {
+      final appLocalizations = context.appLocalizations;
+      return Center(
+        child: NullStatus(
+          illustration: NullStatusIllustration.proxies,
+          label: appLocalizations.nullTip(appLocalizations.proxies),
+        ),
+      );
+    }
     final mobile = ViewScope.isMobileOf(context);
     final busy =
         mobile &&

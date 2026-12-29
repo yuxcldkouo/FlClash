@@ -24,27 +24,53 @@ jobs:
       - name: Format target files
         run: |
           dart format \
+            lib/common/constant.dart \
+            lib/common/preferences.dart \
+            lib/common/proxy_country.dart \
+            lib/common/proxy_filter.dart \
+            lib/core/service_probe.dart \
+            lib/models/node_region.dart \
+            lib/providers/actions/proxies.dart \
+            lib/providers/actions/setup.dart \
             lib/providers/node_region.dart \
-            lib/views/proxies/region_badge.dart \
+            lib/providers/providers.dart \
+            lib/providers/proxy_filters.dart \
+            lib/views/proxies/country_filter_bar.dart \
             lib/views/proxies/group_actions.dart \
-            lib/views/proxies/list.dart
+            lib/views/proxies/list.dart \
+            lib/views/proxies/proxies.dart \
+            lib/views/proxies/region_badge.dart \
+            lib/views/proxies/tab.dart \
+            test/common/proxy_country_filter_test.dart
 
       - name: Commit and push if changed
         run: |
-          if git diff --quiet -- \
-            lib/providers/node_region.dart \
-            lib/views/proxies/region_badge.dart \
-            lib/views/proxies/group_actions.dart \
-            lib/views/proxies/list.dart; then
+          TARGETS=(
+            lib/common/constant.dart
+            lib/common/preferences.dart
+            lib/common/proxy_country.dart
+            lib/common/proxy_filter.dart
+            lib/core/service_probe.dart
+            lib/models/node_region.dart
+            lib/providers/actions/proxies.dart
+            lib/providers/actions/setup.dart
+            lib/providers/node_region.dart
+            lib/providers/providers.dart
+            lib/providers/proxy_filters.dart
+            lib/views/proxies/country_filter_bar.dart
+            lib/views/proxies/group_actions.dart
+            lib/views/proxies/list.dart
+            lib/views/proxies/proxies.dart
+            lib/views/proxies/region_badge.dart
+            lib/views/proxies/tab.dart
+            test/common/proxy_country_filter_test.dart
+          )
+          if git diff --quiet -- "${TARGETS[@]}"; then
             echo "No formatting changes needed."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add \
-            lib/providers/node_region.dart \
-            lib/views/proxies/region_badge.dart \
-            lib/views/proxies/group_actions.dart \
-            lib/views/proxies/list.dart
+          git add "${TARGETS[@]}"
           git commit -m "chore(style): format modified dart files"
           git push origin "HEAD:${GITHUB_REF_NAME}"

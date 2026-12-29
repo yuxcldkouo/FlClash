@@ -1567,5 +1567,9 @@
   "mitmTrustNotGenerated": "未生成",
   "checkRegion": "检测送中",
   "regionCn": "送中",
-  "regionCheckFailed": "失败"
+  "regionCheckFailed": "失败",
+  "regionHkMoTip": "网页可用，API / AI Studio / iOS 不可用",
+  "pinAliveProxies": "不超时节点置顶",
+  "allRegions": "全部",
+  "otherRegion": "其他"
 }

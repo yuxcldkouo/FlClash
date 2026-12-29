@@ -11,7 +11,7 @@ on:
       release_notes:
         description: 'Release notes body'
         required: false
-        default: 'Custom FlClash CN build with Google/YouTube region (CN) check support for Windows x64 and Android arm64-v8a.'
+        default: 'Custom FlClash build with Google/YouTube region (CN) check support for Windows x64 and Android arm64-v8a.'
         type: string
 
 concurrency:
@@ -76,7 +76,7 @@ jobs:
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
       - name: Package Windows x64
-        run: dart tool/package.dart windows -v
+        run: dart tool/package.dart windows --env stable -v
 
       - name: Upload Windows x64 artifact
         uses: actions/upload-artifact@v4
@@ -173,7 +173,7 @@ jobs:
               -alias "$TMP_ALIAS" \
               -storepass "$TMP_PASS" \
               -keypass "$TMP_PASS" \
-              -dname "CN=FlClash CN Temp, OU=Custom, O=FlClash, L=Unknown, ST=Unknown, C=US"
+              -dname "CN=FlClash Custom Temp, OU=Custom, O=FlClash, L=Unknown, ST=Unknown, C=US"
             chmod 600 android/app/keystore.jks
             {
               printf 'keyAlias=%s\n' "$TMP_ALIAS"
@@ -192,7 +192,7 @@ jobs:
       - name: Package Android arm64-v8a
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-        run: dart tool/package.dart android --arch arm64 -v
+        run: dart tool/package.dart android --arch arm64 --env stable -v
 
       - name: Upload Android arm64-v8a artifact
         uses: actions/upload-artifact@v4
@@ -229,7 +229,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag_name }}
-          name: FlClash CN ${{ inputs.tag_name }}
+          name: FlClash ${{ inputs.tag_name }}
           body: ${{ inputs.release_notes }}
           prerelease: ${{ contains(inputs.tag_name, '-') }}
           files: ./release-assets/*

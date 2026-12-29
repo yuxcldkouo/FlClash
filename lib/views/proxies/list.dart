@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'card.dart';
 import 'common.dart';
+import 'country_filter_bar.dart';
 import 'group_actions.dart';
 import 'unfold.dart';
 
@@ -24,15 +25,14 @@ class ProxiesListView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
-    final groups = ref.watch(
-      proxiesListStateProvider.select((state) => state.groups),
-    );
+    final groups = ref.watch(displayListGroupsProvider);
+    final hasCountryFilter = ref.watch(effectiveListCountryProvider) != null;
     final isSearching = ref.watch(
       queryProvider(QueryTag.proxies)
           .select((query) => SearchQuery(query).isNotEmpty),
     );
     return NullStatusSwitcher(
-      isEmpty: groups.isEmpty,
+      isEmpty: groups.isEmpty && !hasCountryFilter,
       isSearching: isSearching,
       nullStatus: NullStatus(
         illustration: NullStatusIllustration.proxies,
@@ -177,7 +177,19 @@ class _GroupListState extends ConsumerState<_GroupList> {
               PinnedHeaderSliver(
                 child: SizedBox(height: context.contentTopPadding),
               ),
-              SliverPadding(
+              const SliverToBoxAdapter(child: CountryFilterBar.list()),
+              if (groups.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: NullStatus(
+                    illustration: NullStatusIllustration.proxies,
+                    label: context.appLocalizations.nullTip(
+                      context.appLocalizations.proxies,
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: margin),
                 sliver: groupColumns == 1
                     ? SliverMainAxisGroup(

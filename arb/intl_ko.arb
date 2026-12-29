@@ -1567,5 +1567,9 @@
   "mitmTrustNotGenerated": "생성되지 않음",
   "checkRegion": "지역 확인",
   "regionCn": "CN",
-  "regionCheckFailed": "실패"
+  "regionCheckFailed": "실패",
+  "regionHkMoTip": "웹 사용 가능, API / AI Studio / iOS 사용 불가",
+  "pinAliveProxies": "응답 노드 상단 고정",
+  "allRegions": "전체",
+  "otherRegion": "기타"
 }

@@ -1567,5 +1567,9 @@
   "mitmTrustNotGenerated": "未生成",
   "checkRegion": "地域を確認",
   "regionCn": "CN",
-  "regionCheckFailed": "失敗"
+  "regionCheckFailed": "失敗",
+  "regionHkMoTip": "Web は利用可能、API / AI Studio / iOS は利用不可",
+  "pinAliveProxies": "疎通ノードを上部に固定",
+  "allRegions": "すべて",
+  "otherRegion": "その他"
 }
