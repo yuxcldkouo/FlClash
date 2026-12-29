@@ -107,6 +107,16 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
         .delayTestPageGroup(group.name);
   }
 
+  Future<void> checkRegionCurrentGroup() async {
+    final group = currentGroup;
+    if (group == null) {
+      return;
+    }
+    await ref
+        .read(proxiesActionProvider.notifier)
+        .checkRegionPageGroup(group.name);
+  }
+
   Group? get currentGroup {
     return _getGroup(_tabController?.index);
   }

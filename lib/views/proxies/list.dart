@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'card.dart';
 import 'common.dart';
+import 'group_actions.dart';
 import 'unfold.dart';
 
 const _headerInset = 10.0;
@@ -538,6 +539,9 @@ class ListHeader extends ConsumerWidget {
     final isDelayTesting = ref.watch(
       delayTestingGroupsProvider.select((state) => state.contains(groupName)),
     );
+    final isRegionChecking = ref.watch(
+      regionCheckingGroupsProvider.select((state) => state.contains(groupName)),
+    );
     final colorScheme = context.colorScheme;
     final level = floating > 0
         ? SurfaceLevel.floatingOf(colorScheme)
@@ -562,16 +566,22 @@ class ListHeader extends ConsumerWidget {
                 ],
               ),
             ),
-            _GroupActions(
+            ProxyGroupActions(
               isExpand: isExpand,
               unfold: unfold,
               isDelayTesting: isDelayTesting,
+              isRegionChecking: isRegionChecking,
               groupType: group.type.name,
               onScrollToSelected: () => onScrollToSelected(group),
               onDelayTest: () {
                 ref
                     .read(proxiesActionProvider.notifier)
                     .delayTestPageGroup(groupName);
+              },
+              onRegionCheck: () {
+                ref
+                    .read(proxiesActionProvider.notifier)
+                    .checkRegionPageGroup(groupName);
               },
               onToggle: () {
                 onChange(groupName);
@@ -729,76 +739,6 @@ class _SelectedProxyName extends ConsumerWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: AppTextStyle.caption1.of(context, emphasized: true).toLight,
-    );
-  }
-}
-
-class _GroupActions extends StatelessWidget {
-  const _GroupActions({
-    required this.isExpand,
-    required this.unfold,
-    required this.isDelayTesting,
-    required this.groupType,
-    required this.onScrollToSelected,
-    required this.onDelayTest,
-    required this.onToggle,
-  });
-
-  final bool isExpand;
-  final Animation<double> unfold;
-  final bool isDelayTesting;
-  final String groupType;
-  final VoidCallback onScrollToSelected;
-  final VoidCallback onDelayTest;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    return TonalButtonTheme(
-      size: TonalButtonSize.compact,
-      child: Row(
-        children: [
-          if (isExpand)
-            TonalButtonGroup(
-              size: TonalButtonSize.compact,
-              children: [
-                IconButton(
-                  tooltip: context.appLocalizations.scrollToSelected,
-                  onPressed: onScrollToSelected,
-                  iconSize: 19,
-                  icon: const GlyphIcon(AppGlyphs.locate),
-                ),
-                IconButton(
-                  tooltip: context.appLocalizations.delayTest,
-                  onPressed: isDelayTesting ? null : onDelayTest,
-                  icon: isDelayTesting
-                      ? const ActivityIndicator(size: 24)
-                      : const GlyphIcon(AppGlyphs.bolt),
-                ),
-              ],
-            )
-          else
-            Text(
-              groupType,
-              style: AppTextStyle.caption1
-                  .of(context, emphasized: true)
-                  .toLight,
-            ),
-          const SizedBox(width: 6),
-          ElasticPress(
-            child: IconButton(
-              tooltip: isExpand
-                  ? context.appLocalizations.showLess
-                  : context.appLocalizations.showMore,
-              onPressed: onToggle,
-              icon: RotationTransition(
-                turns: unfold.drive(UnfoldMotion.chevronTurns),
-                child: const GlyphIcon(Glyphs.caretDown, fill: 1),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

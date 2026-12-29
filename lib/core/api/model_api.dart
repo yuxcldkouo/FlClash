@@ -51,12 +51,14 @@ extension ModelApi on CoreApi {
   Future<List<ServiceCheckItem>> probeServices(
     ServiceCheckParams params, {
     Duration? guard,
+    Future<void>? abort,
   }) async => [
     for (final item in await checkServices(
       params.proxyName,
       params.names,
       timeout: params.timeout,
       guard: guard,
+      abort: abort,
     ))
       serviceCheckItemOf(item),
   ];

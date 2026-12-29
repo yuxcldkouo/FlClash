@@ -37,10 +37,24 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
 
   List<PopupMenuItem> _buildMenuItems(
     BuildContext context,
-    ProxiesStyleProps style,
-  ) {
+    ProxiesStyleProps style, {
+    required bool showRegionAction,
+  }) {
     final appLocalizations = context.appLocalizations;
+    final isRegionChecking = showRegionAction
+        ? ref.watch(currentGroupRegionCheckingProvider)
+        : false;
     return [
+      if (showRegionAction)
+        PopupMenuItem(
+          glyph: AppGlyphs.radar,
+          label: appLocalizations.checkRegion,
+          onPressed: isRegionChecking
+              ? null
+              : () {
+                  _proxiesTabKey.currentState?.checkRegionCurrentGroup();
+                },
+        ),
       _optionsMenuItem(
         glyph: AppGlyphs.appsList,
         label: appLocalizations.style,
@@ -125,6 +139,18 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     );
   }
 
+  IconButtonData _regionAction() {
+    final isRegionChecking = ref.watch(currentGroupRegionCheckingProvider);
+    return IconButtonData(
+      glyph: AppGlyphs.radar,
+      onPressed: () {
+        _proxiesTabKey.currentState?.checkRegionCurrentGroup();
+      },
+      tooltip: context.appLocalizations.checkRegion,
+      isLoading: isRegionChecking,
+    );
+  }
+
   void _onSearch(String value) {
     ref.read(queryProvider(QueryTag.proxies).notifier).value = value;
   }
@@ -165,12 +191,15 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
       tooltip: context.appLocalizations.scrollToSelected,
     );
     final delay = _isTab && (picker || !mobile) ? _delayAction() : null;
+    final region = _isTab && !picker && !mobile ? _regionAction() : null;
     return Scaffold(
       isLoading: isLoading || !isInit,
       resizeToAvoidBottomInset: false,
       searchActions: [if (_isTab) delay ?? locate],
-      iconActions: [?delay, if (_isTab && !picker) locate],
-      menuItems: picker ? const [] : _buildMenuItems(context, style),
+      iconActions: [?delay, ?region, if (_isTab && !picker) locate],
+      menuItems: picker
+          ? const []
+          : _buildMenuItems(context, style, showRegionAction: _isTab && mobile),
       title: context.appLocalizations.proxies,
       searchState: AppBarSearchState(onSearch: _onSearch),
       body: switch (style.type) {

@@ -9,6 +9,8 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'region_badge.dart';
+
 void selectGroupProxy(
   WidgetRef ref, {
   required String groupName,
@@ -154,7 +156,20 @@ class ProxyCard extends ConsumerWidget {
                 child: _ProxyDesc(proxy: proxy, style: typeStyle),
               ),
               const SizedBox(height: 6),
-              delayText,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  delayText,
+                  Flexible(
+                    child: ProxyRegionBadge(
+                      proxy: proxy,
+                      testUrl: testUrl,
+                      margin: const EdgeInsetsDirectional.only(start: 6),
+                    ),
+                  ),
+                ],
+              ),
             ],
           )
         : SizedBox(
@@ -169,7 +184,21 @@ class ProxyCard extends ConsumerWidget {
                     text: Text(proxy.type, maxLines: 1, style: typeStyle),
                   ),
                 ),
-                delayText,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    ProxyRegionBadge(
+                      proxy: proxy,
+                      testUrl: testUrl,
+                      margin: const EdgeInsetsDirectional.only(
+                        start: 6,
+                        end: 6,
+                      ),
+                    ),
+                    delayText,
+                  ],
+                ),
               ],
             ),
           );

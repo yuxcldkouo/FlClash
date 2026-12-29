@@ -152,6 +152,8 @@ Future<Map<ServiceTarget, ServiceCheck>> checkServices(
   String proxyName = '',
   List<ServiceTarget> targets = const [],
   Duration timeout = probeTimeoutDuration,
+  Duration? guard,
+  Future<void>? abort,
 }) async {
   final items = await core.api.probeServices(
     ServiceCheckParams(
@@ -159,6 +161,8 @@ Future<Map<ServiceTarget, ServiceCheck>> checkServices(
       names: targets.map((target) => target.id).toList(),
       timeout: timeout.inMilliseconds,
     ),
+    guard: guard,
+    abort: abort,
   );
   return {
     for (final item in items)

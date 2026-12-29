@@ -1564,5 +1564,8 @@
   "certificate": "证书",
   "mitmNoCertificateTip": "解密 HTTPS 需要 FlClash 在本机生成的根证书。",
   "generate": "生成",
-  "mitmTrustNotGenerated": "未生成"
+  "mitmTrustNotGenerated": "未生成",
+  "checkRegion": "检测送中",
+  "regionCn": "送中",
+  "regionCheckFailed": "失败"
 }

@@ -1,0 +1,235 @@
+name: Custom Build & Release (Win x64 + Android arm64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag name (e.g. v0.9.7-cncheck.1)'
+        required: true
+        default: 'v0.9.7-cncheck.1'
+        type: string
+      release_notes:
+        description: 'Release notes body'
+        required: false
+        default: 'Custom FlClash CN build with Google/YouTube region (CN) check support for Windows x64 and Android arm64-v8a.'
+        type: string
+
+concurrency:
+  group: custom-build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  GO_VERSION: '1.27.3'
+  NDK_VERSION: r28c
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+
+jobs:
+  build-windows:
+    name: Build Windows x64
+    runs-on: windows-2022
+    steps:
+      - name: Enable git long paths
+        run: git config --global core.longpaths true
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install NASM
+        shell: bash
+        run: |
+          choco install nasm --no-progress -y > /dev/null
+          echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: master
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Install dependencies & generate l10n
+        run: |
+          flutter --version
+          flutter pub get
+          flutter gen-l10n
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Package Windows x64
+        run: dart tool/package.dart windows -v
+
+      - name: Upload Windows x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-windows-x64
+          path: |
+            dist/*.exe
+            dist/*.zip
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
+
+  build-android:
+    name: Build Android arm64-v8a
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        id: build-ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+          link-to-sdk: true
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Install dependencies & generate l10n
+        run: |
+          flutter --version
+          flutter pub get
+          flutter gen-l10n
+
+      - name: Diagnostic format check (non-blocking)
+        continue-on-error: true
+        run: dart format --output=none --set-exit-if-changed lib test tool plugins
+
+      - name: Diagnostic analyze (non-blocking)
+        continue-on-error: true
+        run: flutter analyze --no-fatal-infos
+
+      - name: Setup Android Signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" && -n "$SIGNING_KEY_ALIAS" && -n "$SIGNING_STORE_PASSWORD" && -n "$SIGNING_KEY_PASSWORD" ]]; then
+            echo "Using configured GitHub Secrets for Android release signing."
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
+            chmod 600 android/app/keystore.jks
+            {
+              printf 'keyAlias=%s\n' "$SIGNING_KEY_ALIAS"
+              printf 'storePassword=%s\n' "$SIGNING_STORE_PASSWORD"
+              printf 'keyPassword=%s\n' "$SIGNING_KEY_PASSWORD"
+            } >> android/local.properties
+          else
+            echo "::warning::Android signing secrets (KEYSTORE, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD) are not configured. Generating a temporary release keystore for this build — suitable for initial testing only; configure fixed keystore Secrets before future updates so APK upgrades can install seamlessly."
+            TMP_ALIAS="flclash-cn-temp"
+            TMP_PASS="flclash-temp-keystore-pass"
+            keytool -genkeypair -v \
+              -keystore android/app/keystore.jks \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 365 \
+              -alias "$TMP_ALIAS" \
+              -storepass "$TMP_PASS" \
+              -keypass "$TMP_PASS" \
+              -dname "CN=FlClash CN Temp, OU=Custom, O=FlClash, L=Unknown, ST=Unknown, C=US"
+            chmod 600 android/app/keystore.jks
+            {
+              printf 'keyAlias=%s\n' "$TMP_ALIAS"
+              printf 'storePassword=%s\n' "$TMP_PASS"
+              printf 'keyPassword=%s\n' "$TMP_PASS"
+            } >> android/local.properties
+          fi
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Package Android arm64-v8a
+        env:
+          ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+        run: dart tool/package.dart android --arch arm64 -v
+
+      - name: Upload Android arm64-v8a artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-android-arm64
+          path: dist/*.apk
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: artifact-*
+          path: ./release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          cd release-assets
+          ls -la
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag_name }}
+          name: FlClash CN ${{ inputs.tag_name }}
+          body: ${{ inputs.release_notes }}
+          prerelease: ${{ contains(inputs.tag_name, '-') }}
+          files: ./release-assets/*

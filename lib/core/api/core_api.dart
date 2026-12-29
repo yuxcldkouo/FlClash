@@ -375,6 +375,7 @@ abstract interface class CoreApi {
     List<String> names, {
     required int timeout,
     Duration? guard,
+    Future<void>? abort,
   });
 
   Future<JsonMap?> mitmCertificate();
