@@ -21,11 +21,19 @@ class _DelayWindow {
   final Completer<void> cancelled = Completer<void>();
 }
 
+class _RegionCheckWindow {
+  final TaskPool pool = TaskPool(maxConcurrentRegionChecks);
+  final Map<String, Future<void>> probes = {};
+  final Completer<void> cancelled = Completer<void>();
+}
+
 @Riverpod(keepAlive: true)
 class ProxiesAction extends _$ProxiesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
   _DelayWindow? _delayWindow;
+
+  _RegionCheckWindow? _regionWindow;
 
   final Map<String, String> _pendingSelectedRollback = {};
 
@@ -40,11 +48,15 @@ class ProxiesAction extends _$ProxiesAction {
 
   @override
   void build() {
-    ref.onDispose(() => _delayWindow?.cancelled.complete());
+    ref.onDispose(() {
+      _delayWindow?.cancelled.complete();
+      _regionWindow?.cancelled.complete();
+    });
     ref.onDispose(closeGroupsFeed);
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
         cancelDelayTests();
+        cancelRegionChecks();
       }
     });
   }
@@ -54,6 +66,14 @@ class ProxiesAction extends _$ProxiesAction {
     _delayWindow = null;
     window?.cancelled.complete();
     ref.read(pendingDelayTestsProvider.notifier).clear();
+  }
+
+  void cancelRegionChecks() {
+    final window = _regionWindow;
+    _regionWindow = null;
+    window?.cancelled.complete();
+    ref.read(pendingRegionChecksProvider.notifier).clear();
+    ref.read(regionCheckingGroupsProvider.notifier).clear();
   }
 
   void openGroupsFeed() {
@@ -519,5 +539,211 @@ class ProxiesAction extends _$ProxiesAction {
         cancelDelayTests();
       }
     }
+  }
+
+  Future<void> proxyRegionCheck(Proxy proxy, [String? testUrl]) {
+    return _runRegionChecks([
+      (proxies: [proxy], testUrl: testUrl),
+    ]);
+  }
+
+  Future<void> checkRegionProxies(List<Proxy> proxies, [String? testUrl]) {
+    return _runRegionChecks([(proxies: proxies, testUrl: testUrl)]);
+  }
+
+  Future<void> checkRegionPageGroup(
+    String groupName, {
+    bool matchSearch = true,
+  }) async {
+    final group = ref.read(groupsProvider).getGroup(groupName);
+    if (group == null) {
+      return;
+    }
+    final checking = ref.read(regionCheckingGroupsProvider.notifier);
+    final token = checking.start(groupName);
+    if (token == null) {
+      return;
+    }
+    try {
+      final query = SearchQuery(
+        matchSearch ? ref.read(queryProvider(QueryTag.proxies)) : '',
+      );
+      await checkRegionProxies(
+        group.all.whereMatches(query, (proxy) => proxy.searchFields).toList(),
+        group.testUrl,
+      );
+    } finally {
+      checking.stop(groupName, token);
+    }
+  }
+
+  List<String> _resolveRegionCheckTargets(List<_DelayTestBatch> batches) {
+    final groups = ref.read(groupsProvider);
+    final selectedMap = ref.read(
+      currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+    );
+    final delayMap = ref.read(delayDataSourceProvider);
+    final seen = <String>{};
+    final alive = <String>[];
+    final untested = <String>[];
+    final dead = <String>[];
+    for (final batch in batches) {
+      final fallbackTestUrl = ref.read(realTestUrlProvider(batch.testUrl));
+      for (final proxy in batch.proxies) {
+        final state = computeRealSelectedProxyState(
+          proxy.name,
+          groups: groups,
+          selectedMap: selectedMap,
+        );
+        if (state.proxyName.isEmpty || !seen.add(state.proxyName)) {
+          continue;
+        }
+        final currentTestUrl = state.testUrl.takeFirstValid([fallbackTestUrl]);
+        final delay = delayMap[currentTestUrl]?[state.proxyName];
+        if (delay == null) {
+          untested.add(state.proxyName);
+        } else if (delay > 0) {
+          alive.add(state.proxyName);
+        } else {
+          dead.add(state.proxyName);
+        }
+      }
+    }
+    return [...alive, ...untested, ...dead];
+  }
+
+  Future<void> _runRegionChecks(List<_DelayTestBatch> batches) async {
+    final targets = _resolveRegionCheckTargets(batches);
+    if (targets.isEmpty) {
+      return;
+    }
+    final window = _regionWindow ??= _RegionCheckWindow();
+    final pending = ref.read(pendingRegionChecksProvider.notifier);
+    final added = [
+      for (final name in targets)
+        if (!window.probes.containsKey(name)) name,
+    ];
+    pending.queue(added);
+    for (final name in added) {
+      final settled = window.pool.run(() => _probeRegion(window, name));
+      window.probes[name] = settled.whenComplete(() {
+        window.probes.remove(name);
+        if (window.cancelled.isCompleted) {
+          return;
+        }
+        pending.finish(name);
+        if (window.probes.isEmpty && identical(_regionWindow, window)) {
+          _regionWindow = null;
+        }
+      });
+    }
+    await Future.wait([for (final name in targets) window.probes[name]!]);
+  }
+
+  Future<void> _probeRegion(_RegionCheckWindow window, String proxyName) async {
+    if (window.cancelled.isCompleted) {
+      return;
+    }
+    ref.read(pendingRegionChecksProvider.notifier).start(proxyName);
+    try {
+      final checks = await checkServices(
+        _core,
+        proxyName: proxyName,
+        targets: const [ServiceTarget.youtube],
+        timeout: regionCheckTimeoutDuration,
+        guard: regionCheckGuardDuration,
+        abort: window.cancelled.future,
+      );
+      if (window.cancelled.isCompleted) {
+        return;
+      }
+      final result = _regionResultOf(proxyName, checks[ServiceTarget.youtube]);
+      if (result != null) {
+        ref.read(regionDataSourceProvider.notifier).setResult(result);
+      }
+    } on TimeoutException {
+      if (window.cancelled.isCompleted) {
+        return;
+      }
+      ref
+          .read(regionDataSourceProvider.notifier)
+          .setResult(
+            NodeRegionResult(
+              proxyName: proxyName,
+              status: NodeRegionStatus.timeout,
+              checkedAt: DateTime.now(),
+            ),
+          );
+    } catch (error) {
+      if (window.cancelled.isCompleted) {
+        return;
+      }
+      if (error is CoreMethodException && error.code == 'cancelled') {
+        return;
+      }
+      commonPrint.log(
+        'Region check failed for $proxyName: $error',
+        logLevel: coreFailureLogLevel(error),
+      );
+      if (error is CoreMethodException && error.isCoreUnavailable) {
+        cancelRegionChecks();
+        return;
+      }
+      ref
+          .read(regionDataSourceProvider.notifier)
+          .setResult(
+            NodeRegionResult(
+              proxyName: proxyName,
+              status: NodeRegionStatus.failed,
+              checkedAt: DateTime.now(),
+            ),
+          );
+    }
+  }
+
+  NodeRegionResult? _regionResultOf(String proxyName, ServiceCheck? check) {
+    final checkedAt = check?.checkedAt ?? DateTime.now();
+    if (check == null) {
+      return NodeRegionResult(
+        proxyName: proxyName,
+        status: NodeRegionStatus.failed,
+        checkedAt: checkedAt,
+      );
+    }
+    final region = check.region?.trim().toUpperCase();
+    if (region != null && region.isNotEmpty) {
+      return NodeRegionResult(
+        proxyName: proxyName,
+        status: NodeRegionStatus.ok,
+        region: region,
+        checkedAt: checkedAt,
+      );
+    }
+    if (check.status == ServiceProbeStatus.timeout) {
+      return NodeRegionResult(
+        proxyName: proxyName,
+        status: NodeRegionStatus.timeout,
+        checkedAt: checkedAt,
+      );
+    }
+    if (check.status == ServiceProbeStatus.failed) {
+      final conflicted =
+          check.delay == null &&
+          check.chains.isEmpty &&
+          ref.read(serviceStatusProvider).isLoading(ServiceTarget.youtube);
+      if (conflicted) {
+        return null;
+      }
+      return NodeRegionResult(
+        proxyName: proxyName,
+        status: NodeRegionStatus.failed,
+        checkedAt: checkedAt,
+      );
+    }
+    return NodeRegionResult(
+      proxyName: proxyName,
+      status: NodeRegionStatus.unknown,
+      checkedAt: checkedAt,
+    );
   }
 }

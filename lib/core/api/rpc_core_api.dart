@@ -501,6 +501,7 @@ final class RpcCoreApi implements CoreApi {
     List<String> names, {
     required int timeout,
     Duration? guard,
+    Future<void>? abort,
   }) => _call(
     'probe.services',
     (r) => [
@@ -509,6 +510,7 @@ final class RpcCoreApi implements CoreApi {
     ],
     params: {'proxy': proxy, 'names': names, 'timeout': timeout},
     timeout: guard,
+    abort: abort,
   );
 
   @override

@@ -87,6 +87,10 @@ const delayTimedOutValue = -1;
 
 const probeTimeoutDuration = Duration(seconds: 10);
 
+const regionCheckTimeoutDuration = Duration(seconds: 5);
+
+const regionCheckGuardDuration = Duration(seconds: 14);
+
 /// Spans a config load, whose providers, rule sets and url-test picks land
 /// over a few seconds, so a route moving with each costs one probe more.
 const probeThrottleDuration = Duration(seconds: 5);
@@ -107,6 +111,7 @@ const outboundIpTimeoutDuration = Duration(seconds: 6);
 
 /// Each test in flight holds one of the 200 requests the Core admits at once.
 const maxConcurrentDelayTests = 32;
+const maxConcurrentRegionChecks = 1;
 const maxConcurrentImports = 4;
 const maxConcurrentIconLoads = 8;
 

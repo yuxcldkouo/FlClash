@@ -64,6 +64,7 @@ void stubCheckServices(
       any(),
       timeout: any(named: 'timeout'),
       guard: any(named: 'guard'),
+      abort: any(named: 'abort'),
     ),
   ).thenAnswer((invocation) {
     return answer((
@@ -111,6 +112,7 @@ VerificationResult verifyCheckServices(MockCoreApi api) => verify(
     any(),
     timeout: any(named: 'timeout'),
     guard: any(named: 'guard'),
+    abort: any(named: 'abort'),
   ),
 );
 
@@ -120,5 +122,6 @@ void verifyNeverCheckServices(MockCoreApi api) => verifyNever(
     any(),
     timeout: any(named: 'timeout'),
     guard: any(named: 'guard'),
+    abort: any(named: 'abort'),
   ),
 );
