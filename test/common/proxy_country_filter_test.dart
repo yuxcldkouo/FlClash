@@ -8,12 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 Proxy _proxy(String name, {String type = 'Shadowsocks'}) =>
     Proxy(name: name, type: type);
 
-Group _group(String name, List<Proxy> proxies, {String? testUrl}) => Group(
-  type: GroupType.Selector,
-  all: proxies,
-  name: name,
-  testUrl: testUrl,
-);
+Group _group(String name, List<Proxy> proxies, {String? testUrl}) =>
+    Group(type: GroupType.Selector, all: proxies, name: name, testUrl: testUrl);
 
 void main() {
   group('parseCountryFromProxyName', () {
@@ -177,15 +173,24 @@ void main() {
         groups: [group],
         allGroups: [group],
         delayMap: {
-          testUrl: {'A-timeout': -1, 'B-200ms': 200, 'D-50ms': 50, 'E-failed': -2},
+          testUrl: {
+            'A-timeout': -1,
+            'B-200ms': 200,
+            'D-50ms': 50,
+            'E-failed': -2,
+          },
         },
         selectedMap: const {},
         defaultTestUrl: testUrl,
       );
-      expect(
-        pinned.single.all.map((proxy) => proxy.name).toList(),
-        ['B-200ms', 'D-50ms', 'A-timeout', 'C-untested', 'E-failed', 'DIRECT'],
-      );
+      expect(pinned.single.all.map((proxy) => proxy.name).toList(), [
+        'B-200ms',
+        'D-50ms',
+        'A-timeout',
+        'C-untested',
+        'E-failed',
+        'DIRECT',
+      ]);
     });
   });
 

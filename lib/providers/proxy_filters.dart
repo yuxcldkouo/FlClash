@@ -68,8 +68,7 @@ final tabCountryCountsProvider = Provider.autoDispose<List<CountryCount>>((
   final currentGroupName = ref.watch(
     proxiesTabStateProvider.select((state) => state.currentGroupName),
   );
-  final currentGroup =
-      groups.getGroup(currentGroupName ?? '') ?? groups.first;
+  final currentGroup = groups.getGroup(currentGroupName ?? '') ?? groups.first;
   return collectCountryCounts(
     groups: [currentGroup],
     allGroups: ref.watch(groupsProvider),

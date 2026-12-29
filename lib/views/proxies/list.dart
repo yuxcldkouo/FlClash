@@ -190,40 +190,40 @@ class _GroupListState extends ConsumerState<_GroupList> {
                 )
               else
                 SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: margin),
-                sliver: groupColumns == 1
-                    ? SliverMainAxisGroup(
-                        slivers: groups.map(buildGroup).toList(),
-                      )
-                    : SliverCrossAxisGroup(
-                        slivers: [
-                          for (
-                            var column = 0;
-                            column < groupColumns;
-                            column++
-                          ) ...[
-                            if (column > 0)
-                              SliverConstrainedCrossAxis(
-                                maxExtent: gap,
-                                sliver: const SliverToBoxAdapter(),
+                  padding: EdgeInsets.symmetric(horizontal: margin),
+                  sliver: groupColumns == 1
+                      ? SliverMainAxisGroup(
+                          slivers: groups.map(buildGroup).toList(),
+                        )
+                      : SliverCrossAxisGroup(
+                          slivers: [
+                            for (
+                              var column = 0;
+                              column < groupColumns;
+                              column++
+                            ) ...[
+                              if (column > 0)
+                                SliverConstrainedCrossAxis(
+                                  maxExtent: gap,
+                                  sliver: const SliverToBoxAdapter(),
+                                ),
+                              SliverCrossAxisExpanded(
+                                flex: 1,
+                                sliver: SliverMainAxisGroup(
+                                  slivers: [
+                                    for (
+                                      var index = column;
+                                      index < groups.length;
+                                      index += groupColumns
+                                    )
+                                      buildGroup(groups[index]),
+                                  ],
+                                ),
                               ),
-                            SliverCrossAxisExpanded(
-                              flex: 1,
-                              sliver: SliverMainAxisGroup(
-                                slivers: [
-                                  for (
-                                    var index = column;
-                                    index < groups.length;
-                                    index += groupColumns
-                                  )
-                                    buildGroup(groups[index]),
-                                ],
-                              ),
-                            ),
+                            ],
                           ],
-                        ],
-                      ),
-              ),
+                        ),
+                ),
               SliverToBoxAdapter(
                 child: SizedBox(height: 16 + context.bottomInset),
               ),

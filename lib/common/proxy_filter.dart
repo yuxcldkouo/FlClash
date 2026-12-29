@@ -154,7 +154,9 @@ List<Group> computePinAliveProxies({
       continue;
     }
     result.add(
-      group.copyWith(all: EqualUnmodifiableListView<Proxy>([...alive, ...rest])),
+      group.copyWith(
+        all: EqualUnmodifiableListView<Proxy>([...alive, ...rest]),
+      ),
     );
   }
   return EqualUnmodifiableListView<Group>(result);
