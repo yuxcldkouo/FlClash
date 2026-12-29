@@ -85,11 +85,7 @@ class ProxyRegionBadge extends ConsumerWidget {
   final colorScheme = context.colorScheme;
   final appLocalizations = context.appLocalizations;
   if (result.isCN) {
-    return (
-      appLocalizations.regionCn,
-      colorScheme.error,
-      colorScheme.onError,
-    );
+    return (appLocalizations.regionCn, colorScheme.error, colorScheme.onError);
   }
   return switch (result.status) {
     NodeRegionStatus.ok => (

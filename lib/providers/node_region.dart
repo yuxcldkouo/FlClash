@@ -144,24 +144,22 @@ final currentGroupRegionCheckingProvider = Provider.autoDispose<bool>((ref) {
   );
 });
 
-final nodeRegionProvider =
-    Provider.autoDispose.family<NodeRegionResult?, String>((ref, proxyName) {
+final nodeRegionProvider = Provider.autoDispose
+    .family<NodeRegionResult?, String>((ref, proxyName) {
       final effectiveProxyName = ref.watch(
-        realSelectedProxyStateProvider(
-          proxyName,
-        ).select((state) => state.proxyName),
+        realSelectedProxyStateProvider(proxyName)
+            .select((state) => state.proxyName),
       );
       return ref.watch(
         regionDataSourceProvider.select((state) => state[effectiveProxyName]),
       );
     });
 
-final regionCheckPhaseProvider =
-    Provider.autoDispose.family<DelayTestPhase?, String>((ref, proxyName) {
+final regionCheckPhaseProvider = Provider.autoDispose
+    .family<DelayTestPhase?, String>((ref, proxyName) {
       final effectiveProxyName = ref.watch(
-        realSelectedProxyStateProvider(
-          proxyName,
-        ).select((state) => state.proxyName),
+        realSelectedProxyStateProvider(proxyName)
+            .select((state) => state.proxyName),
       );
       return ref.watch(
         pendingRegionChecksProvider.select(

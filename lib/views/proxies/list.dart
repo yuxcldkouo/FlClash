@@ -28,9 +28,8 @@ class ProxiesListView extends ConsumerWidget {
       proxiesListStateProvider.select((state) => state.groups),
     );
     final isSearching = ref.watch(
-      queryProvider(
-        QueryTag.proxies,
-      ).select((query) => SearchQuery(query).isNotEmpty),
+      queryProvider(QueryTag.proxies)
+          .select((query) => SearchQuery(query).isNotEmpty),
     );
     return NullStatusSwitcher(
       isEmpty: groups.isEmpty,
